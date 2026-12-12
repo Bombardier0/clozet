@@ -1,15 +1,18 @@
 # clozet
 
 A virtual closet, inspired by Whering. Photograph your clothes, get clean
-cut-outs, and (soon) preview outfits on a model.
+cut-outs, and build outfits on a model.
 
 ![Closet grid](docs/closet.png)
 
+![Outfit builder](docs/outfits.png)
+
 ## Status
 
-**Step 1 (this):** photo upload, background removal, closet grid.
-Next: model library with front/back/side views and an outfit builder, then a 3D
-turn, then tagging and social.
+- **Step 1:** photo upload, background removal, closet grid.
+- **Step 2 (this):** stock model library, outfit builder with front, side and
+  back views, saved outfits, and rendering through the outfit workflow.
+- Next: a smooth 3D turn, then tagging and social.
 
 ## Run it
 
@@ -32,6 +35,7 @@ Source folders are mounted, so backend and frontend both hot reload.
 backend/            FastAPI + SQLModel (SQLite), images stored on a Docker volume
   app/pipeline/     workflow runner: blocks of steps, one runner per step kind
   app/bg_removal/   background removal engines (rembg, comfyui, none)
+  app/stock_models.py  stock model library: views, garment anchors, placeholder images
   workflows/        workflow definitions (YAML)
   tests/            pytest suite
 frontend/           React + TypeScript + Vite
@@ -44,8 +48,12 @@ comfyui/            ComfyUI workflows (API format), mounted into the backend
 | --- | --- | --- |
 | `GET` | `/api/garments` | List garments, newest first |
 | `POST` | `/api/garments` | Upload a photo (`multipart/form-data`, field `file`) and cut it out |
-| `PATCH` | `/api/garments/{id}` | Rename a garment |
+| `PATCH` | `/api/garments/{id}` | Rename a garment or change its category |
 | `DELETE` | `/api/garments/{id}` | Remove a garment and its images |
+| `GET` | `/api/models` | Stock models, each with one image per view and garment anchor boxes |
+| `GET` `POST` | `/api/outfits` | List or save outfits (model + garments, innermost layer first) |
+| `GET` `PATCH` `DELETE` | `/api/outfits/{id}` | Read, change or delete an outfit |
+| `POST` | `/api/renders` | Run the outfit workflow for a model, view and garments |
 | `GET` | `/api/workflows` | Workflows as blocks of steps, with each step's model |
 | `GET` | `/media/cutouts/{id}.png` | Transparent cut-out |
 | `GET` | `/media/originals/{id}.jpg` | Original photo |
@@ -72,9 +80,45 @@ Enlarge    upscale             seedvr2-x2         mock
 ```
 
 Each garment records which steps ran, with which model and how long they took,
-and the garment dialog shows it under "How it was made". `packshots.yaml` and
-`outfit_preview.yaml` sketch the next stages (four product views, then dressing
-a posed model) and run fully mocked for now. `GET /api/workflows` lists them all.
+and the garment dialog shows it under "How it was made". `GET /api/workflows`
+lists every workflow. `packshots.yaml` sketches four product views per garment
+and runs fully mocked.
+
+The outfit builder's **Render** button runs `outfit_preview.yaml` (choose
+another with `CLOZET_OUTFIT_WORKFLOW`):
+
+```
+Pose the model  generate_pose     z-image-turbo         mock (keeps the stock model image)
+                check_pose        claude-haiku-4-5      mock
+Dress           apply_garments    gemini-nano-banana-2  mock (layers the cut-outs in 2D)
+Finish          upscale_final     seedvr2-x4            mock
+                product_closeup   gemini-nano-banana-2  mock
+```
+
+The workflow gets the stock model image for the view as its input image, plus
+the model, the view and the garment layers as inputs
+(`app/pipeline/outfit.py`). A real engine for `pose_generation` or `dressing`
+takes the same inputs.
+
+## Models and views
+
+Stock models live in `backend/app/stock_models.py`. Their images are flat
+placeholder mannequins drawn with Pillow on first start; swap in photos or
+generated renders by replacing the images and adjusting the anchor boxes.
+
+A view is a **turn angle** (front 0°, sides 90° and 270°, back 180°), not a
+fixed name. For each view the API returns where each garment category sits
+(anchor boxes) and how a front-facing cut-out is squeezed and mirrored at that
+angle, so in-between angles for the 3D turn can be added without changing the
+API. The live preview in the app and the mock dressing step use the same
+placement maths, so the preview and the render line up.
+
+For now the back and side views reuse the front photo of each garment
+(mirrored or squeezed). Real back views will come from the packshots workflow.
+
+Garments get a category (top, bottom, dress, outerwear, shoes, accessory) that
+decides where they sit and their default layer. It is guessed from the file
+name on upload and can be changed in the garment dialog.
 
 ## Tests
 

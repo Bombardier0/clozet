@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from functools import lru_cache
 
+from sqlalchemy import inspect, text
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel, create_engine
 
@@ -17,7 +18,24 @@ def get_engine() -> Engine:
 def init_db() -> None:
     from . import models  # noqa: F401  (register tables)
 
-    SQLModel.metadata.create_all(get_engine())
+    engine = get_engine()
+    SQLModel.metadata.create_all(engine)
+    _add_missing_columns(engine)
+
+
+# Columns added after a table was first created: table -> {column: DDL}.
+_ADDED_COLUMNS = {"garment": {"category": "VARCHAR NOT NULL DEFAULT 'top'"}}
+
+
+def _add_missing_columns(engine: Engine) -> None:
+    """Tiny migration so databases from earlier versions keep working."""
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table, columns in _ADDED_COLUMNS.items():
+            existing = {c["name"] for c in insp.get_columns(table)}
+            for name, ddl in columns.items():
+                if name not in existing:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
 
 
 def get_session() -> Iterator[Session]:

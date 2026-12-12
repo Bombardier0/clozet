@@ -1,10 +1,10 @@
 import type { StepRun } from '../api'
 
 /** The workflow steps a garment went through, with the model each one used. */
-export default function PipelineSteps({ runs }: { runs: StepRun[] }) {
+export default function PipelineSteps({ runs, open = false }: { runs: StepRun[]; open?: boolean }) {
   if (!runs.length) return null
   return (
-    <details className="pipeline">
+    <details className="pipeline" open={open}>
       <summary>How it was made</summary>
       <ol>
         {runs.map((r) => (

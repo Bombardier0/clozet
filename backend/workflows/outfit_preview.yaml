@@ -1,5 +1,6 @@
-# Planned: show an outfit on a model (step 2 of the roadmap).
-# Not wired to the app yet; every step runs as a mock.
+# Show an outfit on a stock model, from one view. Runs from the outfit builder
+# (POST /api/renders). Every step is a mock for now: the pose step keeps the
+# stock model image and the dressing step layers the cut-outs in 2D.
 id: outfit_preview
 name: Preview on a model
 description: Generate a posed model, check it, dress it in the chosen garments, then enlarge.

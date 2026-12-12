@@ -1,15 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import type { Garment } from '../api'
+import { CATEGORY_LABELS, type Category, type Garment, type GarmentPatch } from '../api'
 import PipelineSteps from './PipelineSteps'
 
 interface Props {
   garment: Garment
   onClose: () => void
-  onRename: (id: string, name: string) => Promise<void>
+  onUpdate: (id: string, patch: GarmentPatch) => Promise<void>
   onDelete: (id: string) => Promise<void>
 }
 
-export default function GarmentDialog({ garment, onClose, onRename, onDelete }: Props) {
+export default function GarmentDialog({ garment, onClose, onUpdate, onDelete }: Props) {
   const [name, setName] = useState(garment.name)
   const [showOriginal, setShowOriginal] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -25,7 +25,7 @@ export default function GarmentDialog({ garment, onClose, onRename, onDelete }: 
     e.preventDefault()
     if (name.trim() === garment.name) return
     setBusy(true)
-    await onRename(garment.id, name.trim()).finally(() => setBusy(false))
+    await onUpdate(garment.id, { name: name.trim() }).finally(() => setBusy(false))
   }
 
   return (
@@ -65,6 +65,19 @@ export default function GarmentDialog({ garment, onClose, onRename, onDelete }: 
             Save
           </button>
         </form>
+        <label className="field">
+          <span className="muted small">Worn as</span>
+          <select
+            value={garment.category}
+            onChange={(e) => onUpdate(garment.id, { category: e.target.value as Category })}
+          >
+            {Object.entries(CATEGORY_LABELS).map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
         {garment.attributes.colour && (
           <p className="attributes">
             <span className="swatch" style={{ background: garment.attributes.colour_hex }} />

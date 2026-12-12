@@ -24,9 +24,11 @@ class PipelineResult:
     runs: list[StepRun] = field(default_factory=list)
 
 
-def run_workflow(spec: WorkflowSpec, image: bytes) -> PipelineResult:
+def run_workflow(
+    spec: WorkflowSpec, image: bytes, inputs: dict[str, Any] | None = None
+) -> PipelineResult:
     """Run every step of every block in order, passing the image along."""
-    ctx = PipelineContext(image=image)
+    ctx = PipelineContext(image=image, inputs=dict(inputs or {}))
     runs: list[StepRun] = []
     for block in spec.blocks:
         for step in block.steps:

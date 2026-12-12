@@ -5,6 +5,7 @@ services:
       - "8000:8000"
     environment:
       CLOZET_INGEST_WORKFLOW: ${CLOZET_INGEST_WORKFLOW:-ingest}
+      CLOZET_OUTFIT_WORKFLOW: ${CLOZET_OUTFIT_WORKFLOW:-outfit_preview}
       CLOZET_COMFYUI_URL: ${CLOZET_COMFYUI_URL:-http://host.docker.internal:8188}
     extra_hosts:
       - "host.docker.internal:host-gateway"
