@@ -23,3 +23,6 @@ class PipelineContext:
 
     image: bytes
     attributes: dict[str, Any] = field(default_factory=dict)
+    # Extra inputs a workflow needs besides the image, e.g. the garments to
+    # dress a model in. Read-only for steps.
+    inputs: dict[str, Any] = field(default_factory=dict)

@@ -17,6 +17,8 @@ class Settings:
         )
         # The workflow every uploaded photo goes through.
         self.ingest_workflow = os.getenv("CLOZET_INGEST_WORKFLOW", "ingest")
+        # The workflow that dresses a stock model in an outfit.
+        self.outfit_workflow = os.getenv("CLOZET_OUTFIT_WORKFLOW", "outfit_preview")
         # ComfyUI server, for steps whose engine is "comfyui".
         self.comfyui_url = os.getenv("CLOZET_COMFYUI_URL", "http://host.docker.internal:8188")
         self.comfyui_timeout = float(os.getenv("CLOZET_COMFYUI_TIMEOUT", "120"))
@@ -34,6 +36,14 @@ class Settings:
     @property
     def cutouts_dir(self) -> Path:
         return self.data_dir / "media" / "cutouts"
+
+    @property
+    def stock_models_dir(self) -> Path:
+        return self.data_dir / "media" / "models"
+
+    @property
+    def renders_dir(self) -> Path:
+        return self.data_dir / "media" / "renders"
 
     @property
     def media_dir(self) -> Path:

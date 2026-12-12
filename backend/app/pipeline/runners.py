@@ -15,6 +15,7 @@ from PIL import Image, ImageOps
 
 from ..bg_removal import get_remover
 from .context import PipelineContext
+from .outfit import dressing, pose_generation
 from .spec import StepSpec
 
 Runner = Callable[[StepSpec, PipelineContext], tuple[str, str]]
@@ -98,6 +99,8 @@ def upscale(step: StepSpec, ctx: PipelineContext) -> tuple[str, str]:
 
 RUNNERS: dict[str, Runner] = {
     "background_removal": background_removal,
+    "dressing": dressing,
+    "pose_generation": pose_generation,
     "crop_to_content": crop_to_content,
     "garment_analysis": garment_analysis,
     "upscale": upscale,
