@@ -14,6 +14,7 @@ from collections.abc import Callable
 from PIL import Image, ImageOps
 
 from ..bg_removal import get_remover
+from ..tagging import category_from_name, seasons_for_colour
 from .context import PipelineContext
 from .outfit import dressing, pose_generation, turnaround
 from .spec import StepSpec
@@ -57,9 +58,11 @@ def crop_to_content(step: StepSpec, ctx: PipelineContext) -> tuple[str, str]:
 def garment_analysis(step: StepSpec, ctx: PipelineContext) -> tuple[str, str]:
     """Describe the garment.
 
-    The real step will send the cut-out to a vision LLM and get back category,
-    colours, fabric and so on. The mock reads the dominant colour from the
-    visible pixels and leaves the rest unknown.
+    The real step will send the cut-out to a vision LLM and get back the
+    category and tags in every group of ``app.tagging.TAG_GROUPS`` (colour,
+    season, material, occasion, style). The mock reads the dominant colour
+    from the visible pixels, guesses seasons from it and the category from the
+    file name, and leaves material, occasion and style for the owner.
     """
     if step.engine != "mock":
         raise NotImplementedError(f"garment_analysis has no {step.engine!r} engine yet")
@@ -69,14 +72,17 @@ def garment_analysis(step: StepSpec, ctx: PipelineContext) -> tuple[str, str]:
     if not pixels:
         return "mocked", "no visible pixels"
     r, g, b = (sum(c[i] for c in pixels) // len(pixels) for i in range(3))
+    colour = _colour_name(r, g, b)
+    category = category_from_name(ctx.inputs.get("filename"))
     ctx.attributes.update(
         {
             "colour_hex": f"#{r:02x}{g:02x}{b:02x}",
-            "colour": _colour_name(r, g, b),
-            "category": "unknown",
+            "colour": colour,
+            "category": category or "unknown",
+            "tags": {"colour": [colour], "season": seasons_for_colour(r, g, b)},
         }
     )
-    return "mocked", "dominant colour only; category needs the real model"
+    return "mocked", "colour and season from pixels, category from the file name"
 
 
 def upscale(step: StepSpec, ctx: PipelineContext) -> tuple[str, str]:

@@ -48,6 +48,10 @@ class Settings:
         return self.data_dir / "media" / "renders"
 
     @property
+    def posts_dir(self) -> Path:
+        return self.data_dir / "media" / "posts"
+
+    @property
     def media_dir(self) -> Path:
         return self.data_dir / "media"
 

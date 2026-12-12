@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { CATEGORY_LABELS, type Category, type Garment, type GarmentPatch } from '../api'
 import PipelineSteps from './PipelineSteps'
+import TagEditor from './TagEditor'
 
 interface Props {
   garment: Garment
@@ -82,8 +83,11 @@ export default function GarmentDialog({ garment, onClose, onUpdate, onDelete }: 
           <p className="attributes">
             <span className="swatch" style={{ background: garment.attributes.colour_hex }} />
             {garment.attributes.colour}
+            <span className="muted small">detected colour</span>
           </p>
         )}
+        <h3 className="dialog-subhead">Tags</h3>
+        <TagEditor tags={garment.tags} onChange={(tags) => onUpdate(garment.id, { tags })} />
         <PipelineSteps runs={garment.pipeline} />
         <div className="dialog-footer">
           <span />

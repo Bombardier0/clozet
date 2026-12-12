@@ -12,9 +12,10 @@ cut-outs, and build outfits on a model.
 - **Step 1:** photo upload, background removal, closet grid.
 - **Step 2:** stock model library, outfit builder with front, side and
   back views, saved outfits, and rendering through the outfit workflow.
-- **Step 3 (this):** 360° turn of the dressed model, as a frame sequence from
+- **Step 3:** 360° turn of the dressed model, as a frame sequence from
   the turnaround workflow (drag, arrows, slider or spin).
-- Next: tagging and social.
+- **Step 4 (this):** tags (auto from the Describe step, editable), closet
+  filters, accounts, sharing outfits to a feed, follows and likes.
 
 ## Run it
 
@@ -48,15 +49,24 @@ comfyui/            ComfyUI workflows (API format), mounted into the backend
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| `GET` | `/api/garments` | List garments, newest first |
+| `POST` | `/api/auth/register`, `/api/auth/login` | Create an account or sign in; returns a bearer token |
+| `POST` `GET` | `/api/auth/logout`, `/api/auth/me` | Sign out, or who the token belongs to |
+| `GET` | `/api/garments` | List your garments, newest first |
 | `POST` | `/api/garments` | Upload a photo (`multipart/form-data`, field `file`) and cut it out |
-| `PATCH` | `/api/garments/{id}` | Rename a garment or change its category |
+| `PATCH` | `/api/garments/{id}` | Rename a garment, change its category or tags |
+| `GET` | `/api/tags` | Tag groups, in display order |
 | `DELETE` | `/api/garments/{id}` | Remove a garment and its images |
 | `GET` | `/api/models` | Stock models, each with one image per view and garment anchor boxes |
 | `GET` `POST` | `/api/outfits` | List or save outfits (model + garments, innermost layer first) |
 | `GET` `PATCH` `DELETE` | `/api/outfits/{id}` | Read, change or delete an outfit |
 | `POST` | `/api/renders` | Run the outfit workflow for a model, view and garments |
 | `POST` | `/api/turnarounds` | Run the turnaround workflow: frames of the dressed model all the way round |
+| `POST` | `/api/posts` | Share a saved outfit: renders its front view and posts it |
+| `GET` | `/api/feed` | Posts, newest first: `scope=following\|everyone\|mine`, or `user=<name>`; page with `before` |
+| `DELETE` | `/api/posts/{id}` | Delete your post |
+| `PUT` `DELETE` | `/api/posts/{id}/like` | Like or unlike a post |
+| `GET` | `/api/users`, `/api/users/{name}` | Find people; profile with follower counts |
+| `PUT` `DELETE` | `/api/users/{name}/follow` | Follow or unfollow |
 | `GET` | `/api/workflows` | Workflows as blocks of steps, with each step's model |
 | `GET` | `/media/cutouts/{id}.png` | Transparent cut-out |
 | `GET` | `/media/originals/{id}.jpg` | Original photo |
@@ -145,6 +155,38 @@ For now the back and side views reuse the front photo of each garment
 Garments get a category (top, bottom, dress, outerwear, shoes, accessory) that
 decides where they sit and their default layer. It is guessed from the file
 name on upload and can be changed in the garment dialog.
+
+## Tags
+
+Every garment has tags in groups: colour, season, material, occasion, style
+and other. The **Describe** step of `ingest.yaml` (`garment_analysis`, model
+`claude-haiku-4-5`, engine `mock`) fills them in on upload. The mock reads the
+dominant colour, guesses seasons from how light or bright it is, and the
+category from the file name. A real vision LLM (or a ComfyUI workflow) returns
+the same shape, `{"category": ..., "tags": {"colour": [...], ...}}`, in
+`ctx.attributes`, so swapping the engine changes nothing else.
+
+Tags can be added and removed in the garment dialog. The closet filters by
+type, colour and season, and searches names and every tag.
+
+![Tags](docs/tags.png)
+
+## Accounts and social
+
+Accounts are a username and password (PBKDF2 hashes, bearer tokens kept in
+the database). Simple on purpose for v1; swap for a real identity provider
+before anyone uses it for real. Every closet and outfit is private to its
+owner. A database from before accounts keeps its closet: the first account
+created claims it.
+
+**Share to feed** in the outfit builder saves the outfit, renders its front
+view through the outfit workflow, and posts it with a caption. A post keeps
+its own copy of the render and the garment cut-outs, so it stays the same if
+the outfit or the closet changes. The Feed tab shows people you follow (and
+you), everyone, or your own posts; People finds and follows others. Images
+under `/media` are not access controlled.
+
+![Feed](docs/feed.png)
 
 ## Tests
 

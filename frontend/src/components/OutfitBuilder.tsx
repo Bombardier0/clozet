@@ -6,6 +6,7 @@ import {
   getModelLibrary,
   listOutfits,
   renderOutfit,
+  shareOutfit,
   turnOutfit,
   updateOutfit,
   type Category,
@@ -42,6 +43,9 @@ export default function OutfitBuilder({ garments, onEditGarment }: Props) {
   const [turnaround, setTurnaround] = useState<Turnaround | null>(null)
   const [turning, setTurning] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [caption, setCaption] = useState('')
+  const [sharing, setSharing] = useState(false)
+  const [shared, setShared] = useState(false)
 
   useEffect(() => {
     getModelLibrary()
@@ -104,6 +108,7 @@ export default function OutfitBuilder({ garments, onEditGarment }: Props) {
 
   const open = (o: Outfit) => {
     setCurrent(o)
+    setShared(false)
     setName(o.name)
     setModelId(o.model_id)
     setLayerIds(o.garment_ids)
@@ -112,14 +117,16 @@ export default function OutfitBuilder({ garments, onEditGarment }: Props) {
 
   const startNew = () => {
     setCurrent(null)
+    setShared(false)
     setName('')
     setLayerIds([])
     setRender(null)
   }
 
-  const save = async (asNew: boolean) => {
+  const save = async (asNew: boolean): Promise<Outfit | null> => {
     setSaving(true)
     setError(null)
+    setShared(false)
     const draft = { name: name.trim(), model_id: modelId, garment_ids: layers.map((g) => g.id) }
     try {
       const saved =
@@ -127,10 +134,28 @@ export default function OutfitBuilder({ garments, onEditGarment }: Props) {
       setCurrent(saved)
       setName(saved.name)
       setOutfits((os) => [saved, ...os.filter((o) => o.id !== saved.id)])
+      return saved
     } catch (e) {
       setError(`Could not save the outfit: ${(e as Error).message}`)
+      return null
     } finally {
       setSaving(false)
+    }
+  }
+
+  /** Save the outfit as it is now, then post it to the feed. */
+  const share = async () => {
+    const saved = await save(false)
+    if (!saved) return
+    setSharing(true)
+    try {
+      await shareOutfit(saved.id, caption)
+      setCaption('')
+      setShared(true)
+    } catch (e) {
+      setError(`Could not share the outfit: ${(e as Error).message}`)
+    } finally {
+      setSharing(false)
     }
   }
 
@@ -312,6 +337,25 @@ export default function OutfitBuilder({ garments, onEditGarment }: Props) {
             <button className="link small" onClick={() => save(true)} disabled={saving}>
               Save as a copy
             </button>
+          )}
+
+          {layers.length > 0 && (
+            <div className="share">
+              <h3>Share</h3>
+              <div className="rename">
+                <input
+                  value={caption}
+                  onChange={(e) => setCaption(e.target.value)}
+                  placeholder="Say something (optional)"
+                  aria-label="Caption"
+                  maxLength={280}
+                />
+                <button className="secondary" onClick={share} disabled={saving || sharing}>
+                  {sharing ? 'Sharing…' : 'Share to feed'}
+                </button>
+              </div>
+              {shared && <p className="muted small">Shared. It is in your feed now.</p>}
+            </div>
           )}
 
           <h3>Wearing</h3>

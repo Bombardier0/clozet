@@ -24,7 +24,14 @@ def init_db() -> None:
 
 
 # Columns added after a table was first created: table -> {column: DDL}.
-_ADDED_COLUMNS = {"garment": {"category": "VARCHAR NOT NULL DEFAULT 'top'"}}
+_ADDED_COLUMNS = {
+    "garment": {
+        "category": "VARCHAR NOT NULL DEFAULT 'top'",
+        "owner_id": "VARCHAR",
+        "tags": "JSON",
+    },
+    "outfit": {"owner_id": "VARCHAR"},
+}
 
 
 def _add_missing_columns(engine: Engine) -> None:
@@ -32,6 +39,8 @@ def _add_missing_columns(engine: Engine) -> None:
     insp = inspect(engine)
     with engine.begin() as conn:
         for table, columns in _ADDED_COLUMNS.items():
+            if not insp.has_table(table):
+                continue
             existing = {c["name"] for c in insp.get_columns(table)}
             for name, ddl in columns.items():
                 if name not in existing:

@@ -7,6 +7,7 @@ from pydantic import AfterValidator
 from sqlalchemy import JSON, Column
 from sqlmodel import Field, SQLModel
 
+from .tagging import clean_tags
 from .stock_models import CATEGORIES, STOCK_MODELS_BY_ID, VIEWS_BY_ID
 
 
@@ -14,8 +15,29 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+# --- Accounts --------------------------------------------------------------------
+
+
+class User(SQLModel, table=True):
+    id: str = Field(default_factory=lambda: uuid.uuid4().hex, primary_key=True)
+    username: str = Field(index=True, unique=True)
+    password_hash: str
+    created_at: datetime = Field(default_factory=_now)
+
+
+class AuthToken(SQLModel, table=True):
+    token: str = Field(primary_key=True)
+    user_id: str = Field(foreign_key="user.id", index=True)
+    created_at: datetime = Field(default_factory=_now)
+
+
+# --- Garments ---------------------------------------------------------------------
+
+
 class Garment(SQLModel, table=True):
     id: str = Field(default_factory=lambda: uuid.uuid4().hex, primary_key=True)
+    # Empty for garments from before accounts; the first account claims them.
+    owner_id: str | None = Field(default=None, index=True)
     name: str = ""
     # Where the garment goes on a model: top, bottom, dress, outerwear, shoes, accessory.
     category: str = "top"
@@ -26,6 +48,9 @@ class Garment(SQLModel, table=True):
     height: int
     # What the workflow learned about the garment (colour, category, ...).
     attributes: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
+    # Tags by group, e.g. {"colour": ["red"], "season": ["spring", "summer"]}.
+    # The Describe step fills them in; the owner can edit them.
+    tags: dict[str, list[str]] = Field(default_factory=dict, sa_column=Column(JSON))
     # One entry per step run: block, step, kind, model, engine, status, timing.
     pipeline: list[dict[str, Any]] = Field(default_factory=list, sa_column=Column(JSON))
     created_at: datetime = Field(default_factory=_now, index=True)
@@ -39,6 +64,7 @@ class GarmentRead(SQLModel):
     width: int
     height: int
     attributes: dict[str, Any]
+    tags: dict[str, list[str]]
     pipeline: list[dict[str, Any]]
     created_at: datetime
     original_url: str
@@ -54,6 +80,7 @@ class GarmentRead(SQLModel):
             width=g.width,
             height=g.height,
             attributes=g.attributes or {},
+            tags=g.tags or {},
             pipeline=g.pipeline or [],
             created_at=g.created_at,
             original_url=f"/media/originals/{g.original_filename}",
@@ -94,9 +121,14 @@ ViewId = Annotated[str, AfterValidator(_check_view)]
 GarmentIds = Annotated[list[str], AfterValidator(_check_garment_ids)]
 
 
+Tags = Annotated[dict[str, list[str]], AfterValidator(clean_tags)]
+
+
 class GarmentUpdate(SQLModel):
     name: str | None = None
     category: Category | None = None
+    # Replaces every tag group given; groups left out stay as they are.
+    tags: Tags | None = None
 
 
 # --- Outfits -------------------------------------------------------------------
@@ -104,6 +136,7 @@ class GarmentUpdate(SQLModel):
 
 class Outfit(SQLModel, table=True):
     id: str = Field(default_factory=lambda: uuid.uuid4().hex, primary_key=True)
+    owner_id: str | None = Field(default=None, index=True)
     name: str = ""
     model_id: str
     garment_ids: list[str] = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
@@ -167,3 +200,35 @@ class RenderRead(SQLModel):
     view: str
     garment_ids: list[str]
     pipeline: list[dict[str, Any]]
+
+
+# --- Social --------------------------------------------------------------------
+
+
+class Follow(SQLModel, table=True):
+    follower_id: str = Field(foreign_key="user.id", primary_key=True)
+    followee_id: str = Field(foreign_key="user.id", primary_key=True, index=True)
+    created_at: datetime = Field(default_factory=_now)
+
+
+class Post(SQLModel, table=True):
+    """An outfit shared to the feed.
+
+    The post keeps its own render and a copy of the garments, so it stays the
+    same when the outfit or the closet changes later.
+    """
+
+    id: str = Field(default_factory=lambda: uuid.uuid4().hex, primary_key=True)
+    user_id: str = Field(foreign_key="user.id", index=True)
+    outfit_id: str | None = None
+    caption: str = ""
+    model_id: str
+    image_filename: str
+    garments: list[dict[str, Any]] = Field(default_factory=list, sa_column=Column(JSON))
+    created_at: datetime = Field(default_factory=_now, index=True)
+
+
+class Like(SQLModel, table=True):
+    user_id: str = Field(foreign_key="user.id", primary_key=True)
+    post_id: str = Field(foreign_key="post.id", primary_key=True, index=True)
+    created_at: datetime = Field(default_factory=_now)
