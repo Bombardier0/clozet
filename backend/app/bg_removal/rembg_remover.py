@@ -25,23 +25,7 @@ class RembgRemover:
 
         image = ImageOps.exif_transpose(Image.open(io.BytesIO(image_bytes))).convert("RGB")
         cutout = remove(image, session=self._session, post_process_mask=True)
-        cutout = _crop_to_content(cutout)
         out = io.BytesIO()
         cutout.save(out, format="PNG")
         return out.getvalue()
 
-
-def _crop_to_content(image: Image.Image, padding: int = 12) -> Image.Image:
-    """Trim transparent borders so garments fill their grid tile."""
-    bbox = image.getchannel("A").getbbox()
-    if not bbox:
-        return image
-    left, top, right, bottom = bbox
-    return image.crop(
-        (
-            max(left - padding, 0),
-            max(top - padding, 0),
-            min(right + padding, image.width),
-            min(bottom + padding, image.height),
-        )
-    )

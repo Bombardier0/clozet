@@ -1,0 +1,17 @@
+# Planned: clean product shots of each garment, from four angles.
+# Not wired to the app yet; every step runs as a mock.
+id: packshots
+name: Packshots
+description: Shoot each garment alone on a plain background, from four angles, then enlarge.
+blocks:
+  - id: views
+    name: Generate views
+    steps:
+      - {id: packshot_front, kind: packshot, engine: mock, model: gemini-nano-banana-2, params: {view: front}}
+      - {id: packshot_back, kind: packshot, engine: mock, model: gemini-nano-banana-2, params: {view: back}}
+      - {id: packshot_texture, kind: packshot, engine: mock, model: gemini-nano-banana-2, params: {view: texture}}
+      - {id: packshot_logo, kind: packshot, engine: mock, model: gemini-nano-banana-2, params: {view: logo}}
+  - id: enhance
+    name: Enlarge
+    steps:
+      - {id: upscale_views, kind: upscale, engine: mock, model: seedvr2-x4}

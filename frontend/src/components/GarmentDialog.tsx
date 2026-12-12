@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Garment } from '../api'
+import PipelineSteps from './PipelineSteps'
 
 interface Props {
   garment: Garment
@@ -64,8 +65,15 @@ export default function GarmentDialog({ garment, onClose, onRename, onDelete }: 
             Save
           </button>
         </form>
+        {garment.attributes.colour && (
+          <p className="attributes">
+            <span className="swatch" style={{ background: garment.attributes.colour_hex }} />
+            {garment.attributes.colour}
+          </p>
+        )}
+        <PipelineSteps runs={garment.pipeline} />
         <div className="dialog-footer">
-          <span className="muted small">Cut out with {garment.remover}</span>
+          <span />
           {confirmDelete ? (
             <span>
               <button className="danger" onClick={() => onDelete(garment.id)}>

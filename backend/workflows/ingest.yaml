@@ -1,0 +1,38 @@
+# Every uploaded photo goes through this workflow.
+# A step's engine says what runs it:
+#   rembg / pillow  a local library, runs now
+#   comfyui         a workflow on a ComfyUI server (see comfyui/README.md)
+#   mock            simulated until the real model is wired up
+id: ingest
+name: Add to closet
+description: Cut the garment out of the photo, describe it, and enlarge it for the closet.
+blocks:
+  - id: cutout
+    name: Cut out
+    steps:
+      - id: remove_background
+        kind: background_removal
+        engine: rembg
+        model: u2net
+      - id: crop
+        kind: crop_to_content
+        engine: pillow
+        model: alpha-bbox
+        params:
+          padding: 12
+
+  - id: analyse
+    name: Describe
+    steps:
+      - id: describe_garment
+        kind: garment_analysis
+        engine: mock
+        model: claude-haiku-4-5        # vision LLM: category, colours, fabric, season
+
+  - id: enhance
+    name: Enlarge
+    steps:
+      - id: upscale
+        kind: upscale
+        engine: mock
+        model: seedvr2-x2

@@ -4,7 +4,7 @@ import tempfile
 # Configure before the app is imported.
 _tmp = tempfile.mkdtemp(prefix="clozet-test-")
 os.environ["CLOZET_DATA_DIR"] = _tmp
-os.environ["CLOZET_BG_REMOVER"] = "none"
+os.environ["CLOZET_WORKFLOWS_DIR"] = os.path.join(os.path.dirname(__file__), "workflows")
 
 import io  # noqa: E402
 

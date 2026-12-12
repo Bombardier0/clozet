@@ -1,7 +1,20 @@
+export interface StepRun {
+  block: string
+  step: string
+  kind: string
+  model: string
+  engine: string
+  status: 'ok' | 'mocked' | 'failed'
+  duration_ms: number
+  note: string
+}
+
 export interface Garment {
   id: string
   name: string
-  remover: string
+  workflow: string
+  attributes: { colour?: string; colour_hex?: string; category?: string }
+  pipeline: StepRun[]
   width: number
   height: number
   created_at: string

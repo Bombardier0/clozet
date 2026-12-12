@@ -1,0 +1,20 @@
+# Planned: show an outfit on a model (step 2 of the roadmap).
+# Not wired to the app yet; every step runs as a mock.
+id: outfit_preview
+name: Preview on a model
+description: Generate a posed model, check it, dress it in the chosen garments, then enlarge.
+blocks:
+  - id: pose
+    name: Pose the model
+    steps:
+      - {id: generate_pose, kind: pose_generation, engine: mock, model: z-image-turbo}
+      - {id: check_pose, kind: safety_check, engine: mock, model: claude-haiku-4-5}
+  - id: dress
+    name: Dress
+    steps:
+      - {id: apply_garments, kind: dressing, engine: mock, model: gemini-nano-banana-2}
+  - id: finish
+    name: Finish
+    steps:
+      - {id: upscale_final, kind: upscale, engine: mock, model: seedvr2-x4}
+      - {id: product_closeup, kind: closeup, engine: mock, model: gemini-nano-banana-2}

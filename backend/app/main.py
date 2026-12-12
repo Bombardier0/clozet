@@ -1,5 +1,4 @@
 import io
-import logging
 import uuid
 from contextlib import asynccontextmanager
 
@@ -10,12 +9,11 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlmodel import Session, select
 
-from .bg_removal import BackgroundRemovalError, get_remover
 from .config import get_settings
 from .db import get_session, init_db
 from .models import Garment, GarmentRead, GarmentUpdate
+from .pipeline import PipelineError, WorkflowSpec, load_workflows, run_workflow
 
-log = logging.getLogger("clozet")
 settings = get_settings()
 
 
@@ -24,6 +22,11 @@ async def lifespan(app: FastAPI):
     settings.originals_dir.mkdir(parents=True, exist_ok=True)
     settings.cutouts_dir.mkdir(parents=True, exist_ok=True)
     init_db()
+    app.state.workflows = load_workflows(settings.workflows_dir)
+    if settings.ingest_workflow not in app.state.workflows:
+        raise RuntimeError(
+            f"Ingest workflow {settings.ingest_workflow!r} not found in {settings.workflows_dir}"
+        )
     yield
 
 
@@ -40,7 +43,13 @@ app.mount("/media", StaticFiles(directory=settings.media_dir), name="media")
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"status": "ok", "bg_remover": settings.bg_remover}
+    return {"status": "ok", "ingest_workflow": settings.ingest_workflow}
+
+
+@app.get("/api/workflows")
+def list_workflows() -> list[dict]:
+    """Every workflow, as blocks of steps with the model each step uses."""
+    return [spec.describe() for spec in app.state.workflows.values()]
 
 
 @app.get("/api/garments", response_model=list[GarmentRead])
@@ -70,14 +79,13 @@ async def upload_garment(
     original_name = f"{garment_id}.jpg"
     image.save(settings.originals_dir / original_name, format="JPEG", quality=90)
 
+    spec: WorkflowSpec = app.state.workflows[settings.ingest_workflow]
     try:
-        remover = get_remover()
-        cutout_bytes = await run_in_threadpool(remover.remove, data)
-        cutout = Image.open(io.BytesIO(cutout_bytes))
-    except BackgroundRemovalError as exc:
+        result = await run_in_threadpool(run_workflow, spec, data)
+        cutout = Image.open(io.BytesIO(result.image))
+    except PipelineError as exc:
         (settings.originals_dir / original_name).unlink(missing_ok=True)
-        log.exception("Background removal failed")
-        raise HTTPException(502, f"Background removal failed: {exc}")
+        raise HTTPException(502, f"Processing failed at {exc}")
 
     cutout_name = f"{garment_id}.png"
     cutout.save(settings.cutouts_dir / cutout_name, format="PNG")
@@ -87,9 +95,11 @@ async def upload_garment(
         name=name.strip() or _default_name(file.filename),
         original_filename=original_name,
         cutout_filename=cutout_name,
-        remover=remover.name,
+        workflow=spec.id,
         width=cutout.width,
         height=cutout.height,
+        attributes=result.attributes,
+        pipeline=[r.to_dict() for r in result.runs],
     )
     session.add(garment)
     session.commit()

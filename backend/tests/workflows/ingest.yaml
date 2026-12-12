@@ -1,0 +1,18 @@
+# Test version of the ingest workflow: no model downloads.
+id: ingest
+name: Add to closet (test)
+description: Passthrough cut-out and mock analysis.
+blocks:
+  - id: cutout
+    name: Cut out
+    steps:
+      - {id: remove_background, kind: background_removal, engine: none, model: passthrough}
+      - {id: crop, kind: crop_to_content, engine: pillow, model: alpha-bbox}
+  - id: analyse
+    name: Describe
+    steps:
+      - {id: describe_garment, kind: garment_analysis, engine: mock, model: claude-haiku-4-5}
+  - id: enhance
+    name: Enlarge
+    steps:
+      - {id: upscale, kind: upscale, engine: mock, model: seedvr2-x2}

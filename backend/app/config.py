@@ -11,14 +11,14 @@ class Settings:
         self.database_url = os.getenv(
             "CLOZET_DATABASE_URL", f"sqlite:///{self.data_dir / 'clozet.db'}"
         )
-        # Which background remover to use: "rembg", "comfyui" or "none".
-        self.bg_remover = os.getenv("CLOZET_BG_REMOVER", "rembg").lower()
-        self.rembg_model = os.getenv("CLOZET_REMBG_MODEL", "u2net")
-        # ComfyUI settings (only used when CLOZET_BG_REMOVER=comfyui).
+        # Workflows (blocks of steps) live as YAML files in this folder.
+        self.workflows_dir = Path(
+            os.getenv("CLOZET_WORKFLOWS_DIR", Path(__file__).resolve().parent.parent / "workflows")
+        )
+        # The workflow every uploaded photo goes through.
+        self.ingest_workflow = os.getenv("CLOZET_INGEST_WORKFLOW", "ingest")
+        # ComfyUI server, for steps whose engine is "comfyui".
         self.comfyui_url = os.getenv("CLOZET_COMFYUI_URL", "http://host.docker.internal:8188")
-        self.comfyui_workflow = os.getenv("CLOZET_COMFYUI_WORKFLOW", "")
-        self.comfyui_input_node = os.getenv("CLOZET_COMFYUI_INPUT_NODE", "")
-        self.comfyui_output_node = os.getenv("CLOZET_COMFYUI_OUTPUT_NODE", "")
         self.comfyui_timeout = float(os.getenv("CLOZET_COMFYUI_TIMEOUT", "120"))
         self.max_upload_mb = int(os.getenv("CLOZET_MAX_UPLOAD_MB", "15"))
         self.cors_origins = [

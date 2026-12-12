@@ -30,7 +30,9 @@ Source folders are mounted, so backend and frontend both hot reload.
 
 ```
 backend/            FastAPI + SQLModel (SQLite), images stored on a Docker volume
-  app/bg_removal/   swappable background removers (rembg, comfyui, none)
+  app/pipeline/     workflow runner: blocks of steps, one runner per step kind
+  app/bg_removal/   background removal engines (rembg, comfyui, none)
+  workflows/        workflow definitions (YAML)
   tests/            pytest suite
 frontend/           React + TypeScript + Vite
 comfyui/            ComfyUI workflows (API format), mounted into the backend
@@ -44,17 +46,35 @@ comfyui/            ComfyUI workflows (API format), mounted into the backend
 | `POST` | `/api/garments` | Upload a photo (`multipart/form-data`, field `file`) and cut it out |
 | `PATCH` | `/api/garments/{id}` | Rename a garment |
 | `DELETE` | `/api/garments/{id}` | Remove a garment and its images |
+| `GET` | `/api/workflows` | Workflows as blocks of steps, with each step's model |
 | `GET` | `/media/cutouts/{id}.png` | Transparent cut-out |
 | `GET` | `/media/originals/{id}.jpg` | Original photo |
 
-## Background removal
+## Workflows
 
-Every remover takes photo bytes and returns a transparent PNG
-(`app/bg_removal/base.py`). Choose one with `CLOZET_BG_REMOVER`:
+Image processing is described as **workflows made of blocks of steps**, in
+`backend/workflows/*.yaml`. Each step names its `kind`, the `model` it uses and
+the `engine` that runs it:
 
-- `rembg` (default): local, CPU only. Change the model with `CLOZET_REMBG_MODEL`.
-- `comfyui`: runs a workflow on a ComfyUI server. See [comfyui/README.md](comfyui/README.md).
-- `none`: keeps the photo as is. Used by the tests.
+| Engine | Meaning |
+| --- | --- |
+| `rembg`, `pillow` | a local library, runs now |
+| `comfyui` | a workflow on a ComfyUI server ([comfyui/README.md](comfyui/README.md)) |
+| `mock` | simulated until the real model is wired up |
+
+Every upload goes through `ingest.yaml`:
+
+```
+Cut out    remove_background   u2net              rembg
+           crop                alpha-bbox         pillow
+Describe   describe_garment    claude-haiku-4-5   mock (dominant colour only)
+Enlarge    upscale             seedvr2-x2         mock
+```
+
+Each garment records which steps ran, with which model and how long they took,
+and the garment dialog shows it under "How it was made". `packshots.yaml` and
+`outfit_preview.yaml` sketch the next stages (four product views, then dressing
+a posed model) and run fully mocked for now. `GET /api/workflows` lists them all.
 
 ## Tests
 
