@@ -14,8 +14,10 @@ cut-outs, and build outfits on a model.
   back views, saved outfits, and rendering through the outfit workflow.
 - **Step 3:** 360° turn of the dressed model, as a frame sequence from
   the turnaround workflow (drag, arrows, slider or spin).
-- **Step 4 (this):** tags (auto from the Describe step, editable), closet
+- **Step 4:** tags (auto from the Describe step, editable), closet
   filters, accounts, sharing outfits to a feed, follows and likes.
+- **Phones:** works in iPhone Safari and from the home screen (see
+  [docs/iphone.md](docs/iphone.md)).
 
 ## Run it
 
@@ -28,6 +30,12 @@ docker compose up --build
 
 - App: http://localhost:5173
 - API docs: http://localhost:8000/docs
+
+### On your iPhone
+
+Open `http://<your computer's IP>:5173` in Safari on the same Wi-Fi, then
+Share > Add to Home Screen. Details, and what is adapted for phones, in
+[docs/iphone.md](docs/iphone.md).
 
 The first build downloads the rembg model (about 170 MB) into the backend image.
 Source folders are mounted, so backend and frontend both hot reload.
