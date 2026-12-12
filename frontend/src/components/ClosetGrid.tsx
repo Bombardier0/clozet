@@ -10,9 +10,14 @@ interface Props {
   garments: Garment[]
   pending: PendingUpload[]
   onSelect: (g: Garment) => void
+  /** True when filters hide some garments. */
+  filtered?: boolean
 }
 
-export default function ClosetGrid({ garments, pending, onSelect }: Props) {
+export default function ClosetGrid({ garments, pending, onSelect, filtered = false }: Props) {
+  if (!garments.length && !pending.length && filtered) {
+    return <p className="muted center">Nothing in your closet matches these filters.</p>
+  }
   if (!garments.length && !pending.length) {
     return <p className="muted center">Your closet is empty. Add a photo of a garment to start.</p>
   }
