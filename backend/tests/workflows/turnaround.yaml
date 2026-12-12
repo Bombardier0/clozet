@@ -1,0 +1,30 @@
+# Turn the dressed model all the way round, as a sequence of frames the viewer
+# can scrub through (POST /api/turnarounds). Every step is a mock for now: the
+# turnaround step redraws the stock model at each angle and layers the
+# cut-outs in 2D. A ComfyUI orbit or multi-view workflow can replace it later
+# by changing the engine; the frames it returns go straight to the viewer.
+id: turnaround
+name: 360° turn
+description: Pose and dress the model from the front, then turn it all the way round, frame by frame.
+blocks:
+  - id: pose
+    name: Pose the model
+    steps:
+      - {id: generate_pose, kind: pose_generation, engine: mock, model: z-image-turbo}
+  - id: dress
+    name: Dress
+    steps:
+      - {id: apply_garments, kind: dressing, engine: mock, model: gemini-nano-banana-2}
+  - id: turn
+    name: Turn around
+    steps:
+      - id: orbit
+        kind: turnaround
+        engine: mock
+        model: wan-2.2-i2v-orbit
+        params: {frames: 8}
+      - {id: check_frames, kind: consistency_check, engine: mock, model: claude-haiku-4-5}
+  - id: finish
+    name: Finish
+    steps:
+      - {id: upscale_frames, kind: upscale, engine: mock, model: seedvr2-x4}

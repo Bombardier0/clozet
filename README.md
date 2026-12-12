@@ -10,9 +10,11 @@ cut-outs, and build outfits on a model.
 ## Status
 
 - **Step 1:** photo upload, background removal, closet grid.
-- **Step 2 (this):** stock model library, outfit builder with front, side and
+- **Step 2:** stock model library, outfit builder with front, side and
   back views, saved outfits, and rendering through the outfit workflow.
-- Next: a smooth 3D turn, then tagging and social.
+- **Step 3 (this):** 360° turn of the dressed model, as a frame sequence from
+  the turnaround workflow (drag, arrows, slider or spin).
+- Next: tagging and social.
 
 ## Run it
 
@@ -54,6 +56,7 @@ comfyui/            ComfyUI workflows (API format), mounted into the backend
 | `GET` `POST` | `/api/outfits` | List or save outfits (model + garments, innermost layer first) |
 | `GET` `PATCH` `DELETE` | `/api/outfits/{id}` | Read, change or delete an outfit |
 | `POST` | `/api/renders` | Run the outfit workflow for a model, view and garments |
+| `POST` | `/api/turnarounds` | Run the turnaround workflow: frames of the dressed model all the way round |
 | `GET` | `/api/workflows` | Workflows as blocks of steps, with each step's model |
 | `GET` | `/media/cutouts/{id}.png` | Transparent cut-out |
 | `GET` | `/media/originals/{id}.jpg` | Original photo |
@@ -99,6 +102,29 @@ The workflow gets the stock model image for the view as its input image, plus
 the model, the view and the garment layers as inputs
 (`app/pipeline/outfit.py`). A real engine for `pose_generation` or `dressing`
 takes the same inputs.
+
+The **360° turn** button runs `turnaround.yaml` (choose another with
+`CLOZET_TURNAROUND_WORKFLOW`):
+
+```
+Pose the model  generate_pose     z-image-turbo         mock
+Dress           apply_garments    gemini-nano-banana-2  mock
+Turn around     orbit             wan-2.2-i2v-orbit     mock (36 frames, every 10°)
+                check_frames      claude-haiku-4-5      mock
+Finish          upscale_frames    seedvr2-x4            mock
+```
+
+A turnaround step puts its frames in `ctx.frames` as `(angle, image)` pairs.
+The mock redraws the placeholder model at each angle and layers the cut-outs
+in 2D. A real engine (an orbit video model or a multi-view model in ComfyUI)
+takes the dressed front image and returns frames the same way; the number of
+frames comes from the step's `frames` param and the viewer adapts to it.
+
+The viewer is a frame sequence rather than a Three.js model on purpose: a
+generative pipeline gives images, not meshes, and frames work on any device.
+A real 3D model is only worth it if garments ever come as 3D assets.
+
+![360° turn](docs/turn.png)
 
 ## Models and views
 

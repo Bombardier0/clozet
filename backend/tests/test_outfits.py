@@ -142,3 +142,38 @@ def test_old_database_gets_category_column(tmp_path):
     with engine.connect() as conn:
         assert conn.execute(text("SELECT category FROM garment")).scalar() == "top"
     assert Garment.__tablename__ == "garment"
+
+
+def test_placeholders_draw_any_angle():
+    from app.stock_models import draw_at_angle, turn_angles
+
+    assert turn_angles(8) == [0, 45, 90, 135, 180, 225, 270, 315]
+    assert turn_angles(36)[1] == 10
+    for angle in (30, 135, 200, 300):
+        assert draw_at_angle(STOCK_MODELS[1], angle).getchannel("A").getbbox() is not None
+
+
+def test_turnaround(client, jpeg_bytes):
+    top = upload(client, jpeg_bytes)
+    jeans = upload(client, jpeg_bytes, "jeans.jpg")
+    r = client.post(
+        "/api/turnarounds", json={"model_id": "noor", "garment_ids": [jeans["id"], top["id"]]}
+    )
+    assert r.status_code == 201, r.text
+    turn = r.json()
+    assert turn["workflow"] == "turnaround"
+    # The test workflow asks for 8 frames.
+    assert [f["angle"] for f in turn["frames"]] == [0, 45, 90, 135, 180, 225, 270, 315]
+    first = client.get(turn["frames"][0]["image_url"])
+    assert first.status_code == 200
+    assert Image.open(io.BytesIO(first.content)).size == (600, 1200)
+    orbit = next(s for s in turn["pipeline"] if s["kind"] == "turnaround")
+    assert orbit["status"] == "mocked" and orbit["model"]
+
+    # Frames differ as the model turns.
+    side = client.get(turn["frames"][2]["image_url"]).content
+    assert side != first.content
+
+    bad = client.post("/api/turnarounds", json={"model_id": "noor", "garment_ids": ["nope"]})
+    assert bad.status_code == 400
+    assert client.post("/api/turnarounds", json={"model_id": "zed"}).status_code == 422

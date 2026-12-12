@@ -22,6 +22,7 @@ class PipelineResult:
     image: bytes
     attributes: dict[str, Any]
     runs: list[StepRun] = field(default_factory=list)
+    frames: list[tuple[int, bytes]] = field(default_factory=list)
 
 
 def run_workflow(
@@ -40,7 +41,13 @@ def run_workflow(
                 log.exception("Step %s.%s failed", block.id, step.id)
                 raise PipelineError(f"{block.name} / {step.id}: {exc}", runs) from exc
             runs.append(_run(block.id, step, status, started, note))
-    return PipelineResult(workflow=spec.id, image=ctx.image, attributes=ctx.attributes, runs=runs)
+    return PipelineResult(
+        workflow=spec.id,
+        image=ctx.image,
+        attributes=ctx.attributes,
+        runs=runs,
+        frames=ctx.frames,
+    )
 
 
 def _run(block_id, step, status, started, note) -> StepRun:

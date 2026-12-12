@@ -26,3 +26,6 @@ class PipelineContext:
     # Extra inputs a workflow needs besides the image, e.g. the garments to
     # dress a model in. Read-only for steps.
     inputs: dict[str, Any] = field(default_factory=dict)
+    # Extra output images, e.g. the frames of a 360 degree turn, as
+    # ``(angle, image bytes)`` pairs.
+    frames: list[tuple[int, bytes]] = field(default_factory=list)

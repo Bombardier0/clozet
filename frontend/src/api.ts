@@ -160,3 +160,18 @@ export async function renderOutfit(req: {
 }): Promise<Render> {
   return check(await fetch('/api/renders', json('POST', req)))
 }
+
+// --- 360° turn --------------------------------------------------------------
+
+export interface Turnaround {
+  workflow: string
+  model_id: string
+  garment_ids: string[]
+  /** Evenly spaced angles for a full turn, starting at the front (0°). */
+  frames: { angle: number; image_url: string }[]
+  pipeline: StepRun[]
+}
+
+export async function turnOutfit(req: { model_id: string; garment_ids: string[] }): Promise<Turnaround> {
+  return check(await fetch('/api/turnarounds', json('POST', req)))
+}
