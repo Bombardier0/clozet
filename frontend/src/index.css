@@ -1,0 +1,107 @@
+:root {
+  --bg: #faf8f5;
+  --surface: #ffffff;
+  --tile: #f1ede7;
+  --ink: #1f1d1a;
+  --muted: #7a746b;
+  --accent: #1f1d1a;
+  --line: #e4dfd7;
+  --danger: #b42318;
+  --radius: 14px;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+img { display: block; max-width: 100%; }
+button { font: inherit; cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.5; }
+
+.app { max-width: 1120px; margin: 0 auto; padding: 24px 20px 64px; }
+
+.header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 24px; }
+.logo { font-size: 28px; font-weight: 700; letter-spacing: -0.04em; margin: 0; }
+.count { color: var(--muted); font-size: 14px; }
+
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.center { text-align: center; padding: 48px 0; }
+
+.primary, .secondary, .danger {
+  border-radius: 999px; padding: 10px 20px; border: 1px solid var(--accent); font-weight: 500;
+}
+.primary { background: var(--accent); color: #fff; }
+.secondary { background: transparent; color: var(--ink); }
+.danger { background: var(--danger); border-color: var(--danger); color: #fff; padding: 6px 14px; }
+.link { background: none; border: none; color: var(--muted); text-decoration: underline; padding: 4px 8px; }
+.danger-text { color: var(--danger); }
+
+.upload {
+  border: 1.5px dashed var(--line); border-radius: var(--radius); background: var(--surface);
+  padding: 28px; text-align: center; transition: border-color 0.15s, background 0.15s;
+}
+.upload.dragging { border-color: var(--accent); background: var(--tile); }
+.upload-title { font-weight: 600; font-size: 17px; margin: 0 0 4px; }
+.upload .muted { margin: 0 0 16px; }
+.upload-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+.error {
+  margin-top: 16px; padding: 12px 16px; border-radius: 10px; background: #fef3f2; color: var(--danger);
+  display: flex; justify-content: space-between; align-items: center;
+}
+
+.grid {
+  list-style: none; padding: 0; margin: 28px 0 0;
+  display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+}
+.tile { position: relative; aspect-ratio: 3 / 4; border-radius: var(--radius); background: var(--tile); overflow: hidden; }
+.tile-button {
+  width: 100%; height: 100%; border: none; background: none; padding: 16px 16px 36px;
+  display: flex; align-items: center; justify-content: center;
+}
+.tile-button img {
+  max-height: 100%; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.12));
+  transition: transform 0.2s;
+}
+.tile-button:hover img { transform: scale(1.04); }
+.tile-name {
+  position: absolute; left: 12px; right: 12px; bottom: 10px; font-size: 13px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left;
+}
+.tile.pending img { width: 100%; height: 100%; object-fit: cover; opacity: 0.35; }
+.tile-overlay {
+  position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px;
+  align-items: center; justify-content: center; font-size: 13px; color: var(--ink);
+}
+.spinner {
+  width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--ink);
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.backdrop {
+  position: fixed; inset: 0; background: rgba(31, 29, 26, 0.45); display: flex;
+  align-items: center; justify-content: center; padding: 20px; z-index: 10;
+}
+.dialog {
+  position: relative; background: var(--surface); border-radius: 18px; padding: 24px;
+  width: min(440px, 100%); max-height: 100%; overflow: auto;
+}
+.close {
+  position: absolute; top: 10px; right: 12px; border: none; background: none; font-size: 26px;
+  line-height: 1; color: var(--muted);
+}
+.dialog-image {
+  background: var(--tile); border-radius: var(--radius); padding: 20px; height: 380px;
+  display: flex; align-items: center; justify-content: center;
+}
+.dialog-image img { max-height: 100%; object-fit: contain; }
+.toggle { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 12px 0; color: var(--muted); }
+.rename { display: flex; gap: 8px; }
+.rename input {
+  flex: 1; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: inherit;
+}
+.dialog-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }
