@@ -18,7 +18,7 @@ import io
 
 from PIL import Image, ImageFilter
 
-from ..stock_models import view_transform
+from ..stock_models import turn_angles, view_transform
 from .context import PipelineContext
 from .spec import StepSpec
 
@@ -51,6 +51,42 @@ def dressing(step: StepSpec, ctx: PipelineContext) -> tuple[str, str]:
     base.save(out, format="PNG")
     ctx.image = out.getvalue()
     return "mocked", f"layered {len(layers)} cut-outs in 2D"
+
+
+def turnaround(step: StepSpec, ctx: PipelineContext) -> tuple[str, str]:
+    """Turn the dressed model all the way round, as a sequence of frames.
+
+    Extra inputs: ``turn_image`` (angle -> image bytes of the bare stock model
+    at that angle). Params: ``frames`` (how many angles, default 24).
+
+    A real engine (an orbit video model or a multi-view model in ComfyUI)
+    would take the dressed front image in ``ctx.image`` and return frames. The
+    mock redraws the stock model at each angle and layers the cut-outs on it in
+    2D, squeezed and mirrored for the angle. The result goes to ``ctx.frames``
+    as ``(angle, png bytes)`` pairs; ``ctx.image`` stays the front view.
+    """
+    model = ctx.inputs.get("stock_model")
+    layers = ctx.inputs.get("layers")
+    turn_image = ctx.inputs.get("turn_image")
+    if model is None or layers is None or turn_image is None:
+        return "mocked", f"simulated turnaround with {step.model}; nothing to turn"
+    if step.engine != "mock":
+        raise NotImplementedError(f"turnaround has no {step.engine!r} engine yet")
+    cutouts = [
+        (layer["category"], Image.open(layer["cutout_path"]).convert("RGBA")) for layer in layers
+    ]
+    angles = turn_angles(step.params.get("frames", 24))
+    ctx.frames = []
+    for angle in angles:
+        base = Image.open(io.BytesIO(turn_image(angle))).convert("RGBA")
+        anchors = model.anchors_at(angle)
+        for category, cutout in cutouts:
+            place_garment(base, cutout, anchors.get(category) or anchors["top"], angle)
+        out = io.BytesIO()
+        base.save(out, format="PNG")
+        ctx.frames.append((angle, out.getvalue()))
+    step_deg = 360 // len(angles)
+    return "mocked", f"{len(angles)} frames every {step_deg} degrees, cut-outs layered in 2D"
 
 
 def place_garment(base: Image.Image, cutout: Image.Image, anchor: dict, angle: float) -> None:

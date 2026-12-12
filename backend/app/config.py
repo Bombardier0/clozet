@@ -19,6 +19,8 @@ class Settings:
         self.ingest_workflow = os.getenv("CLOZET_INGEST_WORKFLOW", "ingest")
         # The workflow that dresses a stock model in an outfit.
         self.outfit_workflow = os.getenv("CLOZET_OUTFIT_WORKFLOW", "outfit_preview")
+        # The workflow that turns a dressed model all the way round.
+        self.turnaround_workflow = os.getenv("CLOZET_TURNAROUND_WORKFLOW", "turnaround")
         # ComfyUI server, for steps whose engine is "comfyui".
         self.comfyui_url = os.getenv("CLOZET_COMFYUI_URL", "http://host.docker.internal:8188")
         self.comfyui_timeout = float(os.getenv("CLOZET_COMFYUI_TIMEOUT", "120"))

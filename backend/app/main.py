@@ -1,4 +1,5 @@
 import io
+import shutil
 import uuid
 from contextlib import asynccontextmanager
 
@@ -21,6 +22,9 @@ from .models import (
     OutfitUpdate,
     RenderRead,
     RenderRequest,
+    TurnaroundRead,
+    TurnaroundRequest,
+    TurnFrame,
     _now,
 )
 from .pipeline import PipelineError, WorkflowSpec, load_workflows, run_workflow
@@ -32,6 +36,7 @@ from .stock_models import (
     VIEWS_BY_ID,
     ensure_placeholders,
     image_path,
+    turn_image_path,
 )
 
 settings = get_settings()
@@ -261,18 +266,7 @@ async def render_outfit(body: RenderRequest, session: Session = Depends(get_sess
         raise HTTPException(503, f"Outfit workflow {settings.outfit_workflow!r} is not installed")
     model = STOCK_MODELS_BY_ID[body.model_id]
     view = VIEWS_BY_ID[body.view]
-    layers = []
-    for gid in body.garment_ids:
-        garment = session.get(Garment, gid)
-        if garment is None:
-            raise HTTPException(400, f"Unknown garment: {gid}")
-        layers.append(
-            {
-                "garment_id": gid,
-                "category": garment.category,
-                "cutout_path": settings.cutouts_dir / garment.cutout_filename,
-            }
-        )
+    layers = _layers(session, body.garment_ids)
     base = image_path(settings.stock_models_dir, model, view.id).read_bytes()
     inputs = {"stock_model": model, "view": view, "layers": layers}
     try:
@@ -291,6 +285,81 @@ async def render_outfit(body: RenderRequest, session: Session = Depends(get_sess
         garment_ids=body.garment_ids,
         pipeline=[r.to_dict() for r in result.runs],
     )
+
+
+MAX_TURNAROUNDS_KEPT = 20
+
+
+@app.post("/api/turnarounds", response_model=TurnaroundRead, status_code=201)
+async def turn_outfit(
+    body: TurnaroundRequest, session: Session = Depends(get_session)
+) -> TurnaroundRead:
+    """Run the turnaround workflow: frames of the dressed model all the way round.
+
+    ``garment_ids`` go from the innermost layer to the outermost.
+    """
+    spec = app.state.workflows.get(settings.turnaround_workflow)
+    if spec is None:
+        raise HTTPException(
+            503, f"Turnaround workflow {settings.turnaround_workflow!r} is not installed"
+        )
+    model = STOCK_MODELS_BY_ID[body.model_id]
+    layers = _layers(session, body.garment_ids)
+    front = VIEWS_BY_ID["front"]
+    base = image_path(settings.stock_models_dir, model, front.id).read_bytes()
+    inputs = {
+        "stock_model": model,
+        "view": front,
+        "layers": layers,
+        "turn_image": lambda angle: turn_image_path(
+            settings.stock_models_dir, model, angle
+        ).read_bytes(),
+    }
+    try:
+        result = await run_in_threadpool(run_workflow, spec, base, inputs)
+    except PipelineError as exc:
+        raise HTTPException(502, f"Turnaround failed at {exc}")
+    if not result.frames:
+        raise HTTPException(502, f"Workflow {spec.id!r} returned no frames")
+
+    folder_name = f"turn-{uuid.uuid4().hex}"
+    folder = settings.renders_dir / folder_name
+    folder.mkdir(parents=True)
+    frames = []
+    for i, (angle, data) in enumerate(result.frames):
+        name = f"{i:03d}-{angle:03d}.png"
+        (folder / name).write_bytes(data)
+        frames.append(TurnFrame(angle=angle, image_url=f"/media/renders/{folder_name}/{name}"))
+    _prune_turnarounds()
+    return TurnaroundRead(
+        workflow=spec.id,
+        model_id=model.id,
+        garment_ids=body.garment_ids,
+        frames=frames,
+        pipeline=[r.to_dict() for r in result.runs],
+    )
+
+
+def _layers(session: Session, garment_ids: list[str]) -> list[dict]:
+    layers = []
+    for gid in garment_ids:
+        garment = session.get(Garment, gid)
+        if garment is None:
+            raise HTTPException(400, f"Unknown garment: {gid}")
+        layers.append(
+            {
+                "garment_id": gid,
+                "category": garment.category,
+                "cutout_path": settings.cutouts_dir / garment.cutout_filename,
+            }
+        )
+    return layers
+
+
+def _prune_turnarounds() -> None:
+    folders = sorted(settings.renders_dir.glob("turn-*"), key=lambda p: p.stat().st_mtime)
+    for old in folders[:-MAX_TURNAROUNDS_KEPT]:
+        shutil.rmtree(old, ignore_errors=True)
 
 
 def _prune_renders() -> None:

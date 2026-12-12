@@ -199,3 +199,9 @@ select { font: inherit; border: 1px solid var(--line); border-radius: 10px; padd
 .outfit-open { display: flex; align-items: center; gap: 10px; border: none; background: none; text-align: left; font-size: 14px; padding: 0; }
 .outfit-thumbs { display: flex; width: 64px; height: 40px; background: var(--tile); border-radius: 8px; padding: 3px; gap: 1px; }
 .outfit-thumbs img { flex: 1; min-width: 0; object-fit: contain; }
+
+.turn-stage { cursor: grab; touch-action: pan-y; user-select: none; }
+.turn-stage:active { cursor: grabbing; }
+.turn-controls { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.turn-controls input { flex: 1; }
+.turn-controls .secondary { padding: 6px 14px; }

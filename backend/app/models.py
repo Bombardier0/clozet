@@ -141,6 +141,25 @@ class RenderRequest(SQLModel):
     garment_ids: GarmentIds = []
 
 
+class TurnaroundRequest(SQLModel):
+    model_id: ModelId
+    garment_ids: GarmentIds = []
+
+
+class TurnFrame(SQLModel):
+    angle: int
+    image_url: str
+
+
+class TurnaroundRead(SQLModel):
+    workflow: str
+    model_id: str
+    garment_ids: list[str]
+    # Evenly spaced angles for a full turn, starting at the front (0 degrees).
+    frames: list[TurnFrame]
+    pipeline: list[dict[str, Any]]
+
+
 class RenderRead(SQLModel):
     image_url: str
     workflow: str

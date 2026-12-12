@@ -6,16 +6,19 @@ import {
   getModelLibrary,
   listOutfits,
   renderOutfit,
+  turnOutfit,
   updateOutfit,
   type Category,
   type Garment,
   type ModelLibrary,
   type Outfit,
   type Render,
+  type Turnaround,
 } from '../api'
 import { insertByLayer } from '../layout'
 import ModelStage from './ModelStage'
 import PipelineSteps from './PipelineSteps'
+import TurnViewer from './TurnViewer'
 
 interface Props {
   garments: Garment[]
@@ -36,6 +39,8 @@ export default function OutfitBuilder({ garments, onEditGarment }: Props) {
   const [saving, setSaving] = useState(false)
   const [render, setRender] = useState<Render | null>(null)
   const [rendering, setRendering] = useState(false)
+  const [turnaround, setTurnaround] = useState<Turnaround | null>(null)
+  const [turning, setTurning] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -60,7 +65,16 @@ export default function OutfitBuilder({ garments, onEditGarment }: Props) {
   const viewCount = Math.max(views.length, 1)
   const turn = (step: number) => setViewIndex((i) => (i + step + viewCount) % viewCount)
 
+  // The 360° turn stays on screen only while it matches the outfit being built.
+  const layerKey = layers.map((g) => g.id).join(',')
+  const currentTurn =
+    turnaround && turnaround.model_id === modelId && turnaround.garment_ids.join(',') === layerKey
+      ? turnaround
+      : null
+  const turnIsCurrent = currentTurn !== null
+
   useEffect(() => {
+    if (turnIsCurrent) return // the turn viewer handles the arrow keys
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && e.target.closest('input, select, textarea')) return
       const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
@@ -68,7 +82,7 @@ export default function OutfitBuilder({ garments, onEditGarment }: Props) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [viewCount])
+  }, [viewCount, turnIsCurrent])
 
   const toggle = (g: Garment) => {
     setRender(null)
@@ -145,6 +159,19 @@ export default function OutfitBuilder({ garments, onEditGarment }: Props) {
     }
   }
 
+  const runTurnaround = async () => {
+    if (!model) return
+    setTurning(true)
+    setError(null)
+    try {
+      setTurnaround(await turnOutfit({ model_id: model.id, garment_ids: layers.map((g) => g.id) }))
+    } catch (e) {
+      setError(`The 360° turn failed: ${(e as Error).message}`)
+    } finally {
+      setTurning(false)
+    }
+  }
+
   if (!library || !model || !view) {
     return error ? (
       <div className="error" role="alert">
@@ -182,7 +209,9 @@ export default function OutfitBuilder({ garments, onEditGarment }: Props) {
         </div>
 
         <div className="stage-wrap">
-          {renderIsCurrent ? (
+          {currentTurn ? (
+            <TurnViewer key={currentTurn.frames[0]?.image_url} turn={currentTurn} aspectRatio={model.aspect_ratio} />
+          ) : renderIsCurrent ? (
             <div className="stage" style={{ aspectRatio: model.aspect_ratio }}>
               <img className="stage-model" src={render.image_url} alt="Rendered outfit" />
               <span className="stage-badge">Rendered</span>
@@ -190,39 +219,62 @@ export default function OutfitBuilder({ garments, onEditGarment }: Props) {
           ) : (
             <ModelStage model={model} view={view} layers={layers} />
           )}
-          <button className="turn left" onClick={() => turn(-1)} aria-label="Turn left">
-            ‹
-          </button>
-          <button className="turn right" onClick={() => turn(1)} aria-label="Turn right">
-            ›
-          </button>
+          {!turnIsCurrent && (
+            <>
+              <button className="turn left" onClick={() => turn(-1)} aria-label="Turn left">
+                ‹
+              </button>
+              <button className="turn right" onClick={() => turn(1)} aria-label="Turn right">
+                ›
+              </button>
+            </>
+          )}
         </div>
 
-        <div className="views" role="tablist" aria-label="View">
-          {views.map((v, i) => (
-            <button
-              key={v.id}
-              role="tab"
-              aria-selected={v.id === view.id}
-              className={v.id === view.id ? 'view-tab active' : 'view-tab'}
-              onClick={() => setViewIndex(i)}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
+        {!turnIsCurrent && (
+          <div className="views" role="tablist" aria-label="View">
+            {views.map((v, i) => (
+              <button
+                key={v.id}
+                role="tab"
+                aria-selected={v.id === view.id}
+                className={v.id === view.id ? 'view-tab active' : 'view-tab'}
+                onClick={() => setViewIndex(i)}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="render-row">
-          <button className="secondary" onClick={runRender} disabled={rendering}>
-            {rendering ? 'Rendering…' : `Render ${view.label.toLowerCase()} view`}
-          </button>
-          {renderIsCurrent && (
-            <button className="link" onClick={() => setRender(null)}>
+          {!turnIsCurrent && (
+            <button className="secondary" onClick={runRender} disabled={rendering || turning}>
+              {rendering ? 'Rendering…' : `Render ${view.label.toLowerCase()} view`}
+            </button>
+          )}
+          {!turnIsCurrent && (
+            <button className="secondary" onClick={runTurnaround} disabled={rendering || turning}>
+              {turning ? 'Turning…' : '360° turn'}
+            </button>
+          )}
+          {(renderIsCurrent || turnIsCurrent) && (
+            <button
+              className="link"
+              onClick={() => {
+                setRender(null)
+                setTurnaround(null)
+              }}
+            >
               Back to live preview
             </button>
           )}
         </div>
-        {renderIsCurrent && <PipelineSteps runs={render.pipeline} open />}
+        {currentTurn ? (
+          <PipelineSteps runs={currentTurn.pipeline} open />
+        ) : (
+          renderIsCurrent && <PipelineSteps runs={render.pipeline} open />
+        )}
       </section>
 
       <section className="builder-side">

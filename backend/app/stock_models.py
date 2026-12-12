@@ -89,15 +89,21 @@ class StockModel:
     def image_name(self, view_id: str) -> str:
         return f"{self.id}-{view_id}-v{PLACEHOLDER_VERSION}.png"
 
+    def turn_image_name(self, angle: int) -> str:
+        return f"{self.id}-turn{angle % 360:03d}-v{PLACEHOLDER_VERSION}.png"
+
     def anchors(self, view_id: str) -> dict[str, dict]:
-        """Where each garment category sits, as boxes in 0..1 image coordinates.
+        return self.anchors_at(VIEWS_BY_ID[view_id].angle)
+
+    def anchors_at(self, angle: float) -> dict[str, dict]:
+        """Where each garment category sits at a turn angle, as boxes in 0..1 image coordinates.
 
         ``align`` says how a garment is placed inside its box after it is
         scaled to fit: pinned to the top (clothes hang from the shoulders or
         waist) or to the bottom (shoes stand on the floor).
         """
         b = self.build
-        sx = view_transform(VIEWS_BY_ID[view_id].angle)["scale_x"]
+        sx = view_transform(angle)["scale_x"]
         cx = CANVAS_W / 2
 
         def box(half_w: float, y0: float, y1: float, align: str = "top") -> dict:
@@ -194,11 +200,22 @@ def _shade(rgb: tuple[int, int, int], f: float) -> tuple[int, int, int]:
 
 def draw_placeholder(model: StockModel, view_id: str) -> Image.Image:
     """Draw a flat mannequin silhouette for one view."""
-    view = VIEWS_BY_ID[view_id]
-    sx = view_transform(view.angle)["scale_x"]
-    side = sx < 0.99
+    return draw_at_angle(model, VIEWS_BY_ID[view_id].angle)
+
+
+def draw_at_angle(model: StockModel, angle: float) -> Image.Image:
+    """Draw a flat mannequin silhouette turned by ``angle`` degrees.
+
+    Any angle works: the body is squeezed by the view transform, and the
+    drawing switches between the front, side and back looks at the
+    45 degree marks. Crude, but enough to see a turn.
+    """
+    c = math.cos(math.radians(angle))
+    sx = view_transform(angle)["scale_x"]
+    side = abs(c) < math.cos(math.radians(45)) - 1e-6
+    back = not side and c < 0
     # 1 = facing the viewer's right (nose points right), -1 = left.
-    facing = 1 if view.angle == 90 else -1
+    facing = 1 if math.sin(math.radians(angle)) > 0 else -1
 
     W, H = CANVAS_W * _SS, CANVAS_H * _SS
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -227,7 +244,7 @@ def draw_placeholder(model: StockModel, view_id: str) -> Image.Image:
         )
 
     # Hair behind the head (long hair falls over the back).
-    if model.hair_style == "long" and not (view.id == "back"):
+    if model.hair_style == "long" and not back:
         poly([(-58, 110), (58, 110), (66, 330), (-66, 330)], hair)
 
     # Arms. In side views only the near arm shows, drawn after the torso.
@@ -305,7 +322,7 @@ def draw_placeholder(model: StockModel, view_id: str) -> Image.Image:
 
     # Hair on the head.
     head_box = [cx - 48 * s, Y(56), cx + 48 * s, Y(150)]
-    if view.id == "back":
+    if back:
         d.ellipse([cx - 48 * s, Y(56), cx + 48 * s, Y(176)], fill=hair)
         if model.hair_style == "long":
             poly([(-58, 110), (58, 110), (66, 330), (-66, 330)], hair)
@@ -346,6 +363,21 @@ def ensure_placeholders(directory: Path) -> None:
             path = directory / model.image_name(view.id)
             if not path.exists():
                 draw_placeholder(model, view.id).save(path, format="PNG", optimize=True)
+
+
+def turn_angles(frames: int) -> list[int]:
+    """``frames`` evenly spaced whole-degree angles for a full turn, starting at the front."""
+    frames = max(4, min(int(frames), 72))
+    return [round(i * 360 / frames) % 360 for i in range(frames)]
+
+
+def turn_image_path(directory: Path, model: StockModel, angle: int) -> Path:
+    """Placeholder image of ``model`` at any angle, drawn on first use and cached."""
+    path = directory / model.turn_image_name(angle)
+    if not path.exists():
+        directory.mkdir(parents=True, exist_ok=True)
+        draw_at_angle(model, angle).save(path, format="PNG", optimize=True)
+    return path
 
 
 def image_path(directory: Path, model: StockModel, view_id: str) -> Path:
