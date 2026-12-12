@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   deleteGarment,
   getMe,
@@ -20,6 +20,7 @@ import People from './components/People'
 import UploadZone from './components/UploadZone'
 import ClosetGrid, { type PendingUpload } from './components/ClosetGrid'
 import GarmentDialog from './components/GarmentDialog'
+import GarmentPage from './components/GarmentPage'
 import OutfitBuilder from './components/OutfitBuilder'
 import { prepareUpload, uniqueKey } from './upload'
 
@@ -32,12 +33,16 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'people', label: 'People' },
 ]
 
-/** Where the URL hash points: a tab, or #user/<name> for someone's posts. */
-function fromHash(): { tab: Tab; user: string | null } {
+/**
+ * Where the URL hash points: a tab, #user/<name> for someone's posts, or
+ * #garment/<id> for a garment's detail page (over the closet).
+ */
+function fromHash(): { tab: Tab; user: string | null; garment: string | null } {
   const hash = window.location.hash.slice(1)
-  if (hash.startsWith('user/')) return { tab: 'feed', user: decodeURIComponent(hash.slice(5)) }
+  if (hash.startsWith('user/')) return { tab: 'feed', user: decodeURIComponent(hash.slice(5)), garment: null }
+  if (hash.startsWith('garment/')) return { tab: 'closet', user: null, garment: hash.slice(8) }
   const tab = TABS.find((t) => t.id === hash)?.id ?? 'closet'
-  return { tab, user: null }
+  return { tab, user: null, garment: null }
 }
 
 export default function App() {
@@ -76,10 +81,45 @@ function Closet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
   const [tab, setTab] = useState<Tab>(() => fromHash().tab)
   const [viewing, setViewing] = useState<string | null>(() => fromHash().user)
+  const [detailId, setDetailId] = useState<string | null>(() => fromHash().garment)
+  // True once a detail page was opened from inside the app, so Back can pop it.
+  const pushedDetail = useRef(false)
+
+  useEffect(() => {
+    const onHash = () => {
+      const h = fromHash()
+      setDetailId(h.garment)
+      if (!h.garment) pushedDetail.current = false
+      if (h.garment) setTab('closet')
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  const openDetail = (g: Garment) => {
+    if (detailId) {
+      window.history.replaceState(null, '', `#garment/${g.id}`)
+    } else {
+      window.history.pushState(null, '', `#garment/${g.id}`)
+      pushedDetail.current = true
+    }
+    setDetailId(g.id)
+  }
+
+  const closeDetail = useCallback(() => {
+    if (pushedDetail.current) {
+      window.history.back() // hashchange clears detailId
+    } else {
+      window.history.replaceState(null, '', '#')
+      setDetailId(null)
+    }
+  }, [])
 
   const switchTab = (t: Tab) => {
     setTab(t)
     setViewing(null)
+    setDetailId(null)
+    pushedDetail.current = false
     window.history.replaceState(null, '', t === 'closet' ? '#' : `#${t}`)
   }
 
@@ -126,7 +166,10 @@ function Closet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
     await deleteGarment(id)
     setGarments((gs) => gs.filter((g) => g.id !== id))
     setSelected(null)
+    if (detailId === id) closeDetail()
   }
+
+  const detail = detailId ? garments.find((g) => g.id === detailId) : undefined
 
   return (
     <div className="app">
@@ -161,6 +204,14 @@ function Closet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
         <Feed username={viewing} onOpenUser={openUser} />
       ) : tab === 'people' ? (
         <People onOpenUser={openUser} />
+      ) : detail ? (
+        <GarmentPage
+          garment={detail}
+          garments={garments}
+          onBack={closeDetail}
+          onOpen={openDetail}
+          onEdit={setSelected}
+        />
       ) : (
         <main>
           <UploadZone onFiles={handleFiles} />
@@ -180,7 +231,7 @@ function Closet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
               <ClosetGrid
                 garments={garments.filter((g) => matches(g, filters))}
                 pending={pending}
-                onSelect={setSelected}
+                onSelect={openDetail}
                 filtered={isFiltering(filters)}
               />
             </>
