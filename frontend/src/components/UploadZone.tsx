@@ -31,7 +31,10 @@ export default function UploadZone({ onFiles }: Props) {
       onDrop={onDrop}
     >
       <p className="upload-title">Add clothes to your closet</p>
-      <p className="muted">Drop photos here. We cut out the background for you.</p>
+      <p className="muted">
+        Take a photo or pick some from your library (or drop them here). We cut out the background for
+        you.
+      </p>
       <div className="upload-actions">
         <button className="primary" onClick={() => fileInput.current?.click()}>
           Choose photos

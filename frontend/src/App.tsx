@@ -21,6 +21,7 @@ import UploadZone from './components/UploadZone'
 import ClosetGrid, { type PendingUpload } from './components/ClosetGrid'
 import GarmentDialog from './components/GarmentDialog'
 import OutfitBuilder from './components/OutfitBuilder'
+import { prepareUpload, uniqueKey } from './upload'
 
 type Tab = 'closet' | 'outfits' | 'feed' | 'people'
 
@@ -99,12 +100,13 @@ function Closet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
     setError(null)
     for (const file of files) {
       const item: PendingUpload = {
-        key: crypto.randomUUID(),
+        key: uniqueKey(),
         name: file.name,
         previewUrl: URL.createObjectURL(file),
       }
       setPending((p) => [item, ...p])
-      uploadGarment(file)
+      prepareUpload(file)
+        .then(uploadGarment)
         .then((g) => setGarments((gs) => [g, ...gs]))
         .catch((e: Error) => setError(`${file.name}: ${e.message}`))
         .finally(() => {

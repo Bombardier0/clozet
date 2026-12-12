@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   CATEGORY_LABELS,
   createOutfit,
@@ -27,6 +27,9 @@ interface Props {
 }
 
 type Filter = Category | 'all'
+
+/** Horizontal distance that counts as a swipe on the preview. */
+const SWIPE_PX = 40
 
 export default function OutfitBuilder({ garments, onEditGarment }: Props) {
   const [library, setLibrary] = useState<ModelLibrary | null>(null)
@@ -68,6 +71,9 @@ export default function OutfitBuilder({ garments, onEditGarment }: Props) {
 
   const viewCount = Math.max(views.length, 1)
   const turn = (step: number) => setViewIndex((i) => (i + step + viewCount) % viewCount)
+
+  // Swipe across the live preview to turn the model (phones have no arrow keys).
+  const swipe = useRef<{ x: number; y: number } | null>(null)
 
   // The 360° turn stays on screen only while it matches the outfit being built.
   const layerKey = layers.map((g) => g.id).join(',')
@@ -233,7 +239,21 @@ export default function OutfitBuilder({ garments, onEditGarment }: Props) {
           ))}
         </div>
 
-        <div className="stage-wrap">
+        <div
+          className={turnIsCurrent ? 'stage-wrap' : 'stage-wrap swipeable'}
+          onPointerDown={(e) => {
+            if (turnIsCurrent || (e.target as HTMLElement).closest('button')) return
+            swipe.current = { x: e.clientX, y: e.clientY }
+          }}
+          onPointerUp={(e) => {
+            const start = swipe.current
+            swipe.current = null
+            if (!start) return
+            const dx = e.clientX - start.x
+            if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > Math.abs(e.clientY - start.y)) turn(dx < 0 ? 1 : -1)
+          }}
+          onPointerCancel={() => (swipe.current = null)}
+        >
           {currentTurn ? (
             <TurnViewer key={currentTurn.frames[0]?.image_url} turn={currentTurn} aspectRatio={model.aspect_ratio} />
           ) : renderIsCurrent ? (
